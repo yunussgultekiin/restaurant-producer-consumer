@@ -1,0 +1,14 @@
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STAGE 5/5 · ThreadSanitizer: no race in safe mode, data races in unsafe mode
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+$ ./build-tsan/restaurant --orders 4 --scenario rush --seed 42 --mode safe
+  ThreadSanitizer warnings: 0
+
+$ ./build-tsan/restaurant --orders 4 --scenario rush --seed 42 --mode unsafe
+  ThreadSanitizer warnings: 6
+    src/order_buffer.cpp:50:26 in OrderBuffer::push
+    src/order_buffer.cpp:53:15 in OrderBuffer::push
+    src/order_buffer.cpp:70:22 in OrderBuffer::pop
+    src/order_buffer.cpp:71:15 in OrderBuffer::pop
+

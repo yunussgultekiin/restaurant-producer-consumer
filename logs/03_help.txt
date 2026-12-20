@@ -1,0 +1,15 @@
+Usage: ./restaurant [--orders N] [--seed S] [--scenario SCENARIO] [--mode MODE]
+
+Restaurant order preparation system: 2 waiters (producers), 3 chefs (consumers), 5-slot buffer
+
+  --orders N     orders per waiter (1-50, default 6)
+  --seed S       random seed (default 42)
+  --scenario     speed scenario (default balanced)
+      balanced  order and preparation rates are close
+      rush      rush hour: fast waiters, slow chefs → buffer fills up
+      quiet     quiet hour: slow waiters, fast chefs → buffer drains
+  --mode         synchronization mode (default safe)
+      safe      buffer access guarded by a mutex
+      unsafe    NO mutex, semaphores only → race condition
+
+Exit code: 0 verification passed, 1 verification failed, 2 usage error.

@@ -1,0 +1,20 @@
+-- The CXX compiler identification is Clang 21.1.8
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/clang++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE
+-- Configuring done (1.5s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/yunus/projects/producer-consumer/build
+[ 14%] Building CXX object CMakeFiles/restaurant.dir/src/main.cpp.o
+[ 28%] Building CXX object CMakeFiles/restaurant.dir/src/event_log.cpp.o
+[ 42%] Building CXX object CMakeFiles/restaurant.dir/src/order_buffer.cpp.o
+[ 57%] Building CXX object CMakeFiles/restaurant.dir/src/order_ledger.cpp.o
+[ 71%] Building CXX object CMakeFiles/restaurant.dir/src/simulation.cpp.o
+[ 85%] Building CXX object CMakeFiles/restaurant.dir/src/staff.cpp.o
+[100%] Linking CXX executable restaurant
+[100%] Built target restaurant

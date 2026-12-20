@@ -1,0 +1,116 @@
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  STAGE 4/5 · Mutex removed: race condition, lost orders and empty slot reads
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+$ ./restaurant --scenario rush --orders 8 --seed 42 --mode unsafe
+
+═══ Restaurant Order Preparation System · Producer–Consumer ═══
+  Scenario          rush (rush hour: fast waiters, slow chefs → buffer fills up)
+  Mode              unsafe (NO mutex, semaphores only → race condition)
+  Staff             2 waiters · 3 chefs · 5-slot buffer
+  Orders            2 × 8 = 16   seed: 42
+
+[  0.00 s] Chef-1     WAITING     buffer empty, no order            
+[  0.00 s] Chef-3     WAITING     buffer empty, no order            
+[  0.00 s] Chef-2     WAITING     buffer empty, no order            
+[  0.08 s] Waiter-1   ADDED       #01 Lentil Soup → slot 0          [ #01  ·   ·   ·   ·  ] full=1 empty=4
+[  0.08 s] Chef-2     WOKE UP     waited 0.08 s                     
+[  0.11 s] Chef-2     TOOK        slot 0 → #01 Lentil Soup          [  ·   ·   ·   ·   ·  ] full=0 empty=5
+[  0.12 s] Waiter-2   ADDED       #02 Lentil Soup → slot 1          [  ·  #02  ·   ·   ·  ] full=1 empty=4
+[  0.12 s] Chef-1     WOKE UP     waited 0.12 s                     
+[  0.15 s] Chef-1     TOOK        slot 1 → #02 Lentil Soup          [  ·   ·   ·   ·   ·  ] full=0 empty=5
+[  0.18 s] Waiter-1   ADDED       #03 Lahmacun → slot 2             [  ·   ·  #03  ·   ·  ] full=1 empty=4
+[  0.19 s] Chef-3     WOKE UP     waited 0.18 s                     
+[  0.20 s] Waiter-2   ADDED       #04 Lahmacun → slot 2             [  ·   ·  #04  ·   ·  ] full=1 empty=4
+[  0.22 s] Chef-3     TOOK        slot 2 → #04 Lahmacun             [  ·   ·   ·   ·   ·  ] full=0 empty=5
+[  0.26 s] Waiter-1   ADDED       #05 Lahmacun → slot 3             [  ·   ·   ·  #05  ·  ] full=1 empty=4
+[  0.31 s] Waiter-2   ADDED       #06 Stuffed Eggplant → slot 4     [  ·   ·   ·  #05 #06 ] full=2 empty=3
+[  0.35 s] Waiter-1   ADDED       #07 Adana Kebab → slot 0          [ #07  ·   ·  #05 #06 ] full=3 empty=2
+[  0.40 s] Waiter-2   ADDED       #08 Adana Kebab → slot 1          [ #07 #08  ·  #05 #06 ] full=4 empty=1
+[  0.41 s] Waiter-1   WAITING     buffer full, no empty slot        
+[  0.47 s] Waiter-2   WAITING     buffer full, no empty slot        
+[  0.48 s] Chef-2     READY       #01 Lentil Soup (0.38 s)          
+[  0.51 s] Chef-2     TOOK        slot 3 → #05 Lahmacun             [ #07 #08  ·   ·  #06 ] full=3 empty=2
+[  0.51 s] Waiter-2   WOKE UP     waited 0.05 s                     
+[  0.53 s] Chef-1     READY       #02 Lentil Soup (0.38 s)          
+[  0.54 s] Waiter-2   ADDED       #10 Adana Kebab → slot 2          [ #07 #08 #10  ·  #06 ] full=4 empty=1
+[  0.56 s] Chef-1     TOOK        slot 4 → #06 Stuffed Eggplant     [ #07 #08 #10  ·   ·  ] full=3 empty=2
+[  0.58 s] Waiter-1   WOKE UP     waited 0.17 s                     
+[  0.61 s] Waiter-1   ADDED       #09 Minced Meat Pide → slot 3     [ #07 #08 #10 #09  ·  ] full=4 empty=1
+[  0.62 s] Waiter-2   WAITING     buffer full, no empty slot        
+[  0.70 s] Waiter-1   WAITING     buffer full, no empty slot        
+[  0.74 s] Chef-3     READY       #04 Lahmacun (0.53 s)             
+[  0.77 s] Chef-3     TOOK        slot 0 → #07 Adana Kebab          [  ·  #08 #10 #09  ·  ] full=3 empty=2
+[  0.77 s] Waiter-2   WOKE UP     waited 0.15 s                     
+[  0.80 s] Waiter-2   ADDED       #11 Adana Kebab → slot 4          [  ·  #08 #10 #09 #11 ] full=4 empty=1
+[  0.87 s] Waiter-2   WAITING     buffer full, no empty slot        
+[  1.04 s] Chef-2     READY       #05 Lahmacun (0.53 s)             
+[  1.07 s] Chef-2     TOOK        slot 1 → #08 Adana Kebab          [  ·   ·  #10 #09 #11 ] full=3 empty=2
+[  1.07 s] Waiter-2   WOKE UP     waited 0.20 s                     
+[  1.10 s] Waiter-2   ADDED       #13 Minced Meat Pide → slot 0     [ #13  ·  #10 #09 #11 ] full=4 empty=1
+[  1.16 s] Waiter-2   WAITING     buffer full, no empty slot        
+[  1.38 s] Chef-1     READY       #06 Stuffed Eggplant (0.82 s)     
+[  1.41 s] Chef-1     TOOK        slot 2 → #10 Adana Kebab          [ #13  ·   ·  #09 #11 ] full=3 empty=2
+[  1.41 s] Waiter-2   WOKE UP     waited 0.25 s                     
+[  1.44 s] Waiter-2   ADDED       #14 Adana Kebab → slot 1          [ #13 #14  ·  #09 #11 ] full=4 empty=1
+[  1.44 s] Waiter-2   LEFT        took 8 orders, shift over         
+[  1.75 s] Chef-3     READY       #07 Adana Kebab (0.97 s)          
+[  1.78 s] Chef-3     TOOK        slot 3 → #09 Minced Meat Pide     [ #13 #14  ·   ·  #11 ] full=3 empty=2
+[  1.78 s] Waiter-1   WOKE UP     waited 1.07 s                     
+[  1.81 s] Waiter-1   ADDED       #12 Lahmacun → slot 2             [ #13 #14 #12  ·  #11 ] full=4 empty=1
+[  1.89 s] Waiter-1   WAITING     buffer full, no empty slot        
+[  2.04 s] Chef-2     READY       #08 Adana Kebab (0.97 s)          
+[  2.07 s] Chef-2     TOOK        slot 4 → #11 Adana Kebab          [ #13 #14 #12  ·   ·  ] full=3 empty=2
+[  2.07 s] Waiter-1   WOKE UP     waited 0.19 s                     
+[  2.10 s] Waiter-1   ADDED       #15 Lahmacun → slot 3             [ #13 #14 #12 #15  ·  ] full=4 empty=1
+[  2.18 s] Waiter-1   WAITING     buffer full, no empty slot        
+[  2.39 s] Chef-1     READY       #10 Adana Kebab (0.97 s)          
+[  2.42 s] Chef-1     TOOK        slot 0 → #13 Minced Meat Pide     [  ·  #14 #12 #15  ·  ] full=3 empty=2
+[  2.42 s] Waiter-1   WOKE UP     waited 0.24 s                     
+[  2.45 s] Waiter-1   ADDED       #16 Stuffed Eggplant → slot 4     [  ·  #14 #12 #15 #16 ] full=4 empty=1
+[  2.45 s] Waiter-1   LEFT        took 8 orders, shift over         
+[  2.45 s] Manager    WAITING     buffer full, closing ticket waiting
+[  2.45 s] Chef-3     READY       #09 Minced Meat Pide (0.68 s)     
+[  2.48 s] Chef-3     TOOK        slot 1 → #14 Adana Kebab          [  ·   ·  #12 #15 #16 ] full=3 empty=2
+[  2.48 s] Manager    WOKE UP     waited 0.03 s                     
+[  2.51 s] Manager    CLOSING     closing ticket → slot 0           [ END  ·  #12 #15 #16 ] full=4 empty=1
+[  2.51 s] Manager    WAITING     buffer full, closing ticket waiting
+[  3.05 s] Chef-2     READY       #11 Adana Kebab (0.97 s)          
+[  3.08 s] Chef-2     TOOK        slot 2 → #12 Lahmacun             [ END  ·   ·  #15 #16 ] full=3 empty=2
+[  3.08 s] Manager    WOKE UP     waited 0.57 s                     
+[  3.09 s] Chef-1     READY       #13 Minced Meat Pide (0.68 s)     
+[  3.11 s] Manager    CLOSING     closing ticket → slot 1           [ END END  ·  #15 #16 ] full=4 empty=1
+[  3.11 s] Manager    WAITING     buffer full, closing ticket waiting
+[  3.12 s] Chef-1     TOOK        slot 3 → #15 Lahmacun             [ END END  ·   ·  #16 ] full=3 empty=2
+[  3.12 s] Manager    WOKE UP     waited 0.01 s                     
+[  3.15 s] Manager    CLOSING     closing ticket → slot 2           [ END END END  ·  #16 ] full=4 empty=1
+[  3.46 s] Chef-3     READY       #14 Adana Kebab (0.97 s)          
+[  3.49 s] Chef-3     TOOK        slot 4 → #16 Stuffed Eggplant     [ END END END  ·   ·  ] full=3 empty=2
+[  3.61 s] Chef-2     READY       #12 Lahmacun (0.53 s)             
+[  3.64 s] Chef-2     CLOSING     slot 0 → closing ticket           [  ·  END END  ·   ·  ] full=2 empty=3
+[  3.64 s] Chef-2     LEFT        took the closing ticket, shift over
+[  3.65 s] Chef-1     READY       #15 Lahmacun (0.53 s)             
+[  3.68 s] Chef-1     CLOSING     slot 1 → closing ticket           [  ·   ·  END  ·   ·  ] full=1 empty=4
+[  3.68 s] Chef-1     LEFT        took the closing ticket, shift over
+[  4.31 s] Chef-3     READY       #16 Stuffed Eggplant (0.82 s)     
+[  4.34 s] Chef-3     CLOSING     slot 2 → closing ticket           [  ·   ·   ·   ·   ·  ] full=0 empty=5
+[  4.34 s] Chef-3     LEFT        took the closing ticket, shift over
+
+═══ SUMMARY ═══
+  Orders            produced 16, delivered 15, expected 16
+  Waiters           Waiter-1: 8   Waiter-2: 8
+  Chefs             Chef-1: 5   Chef-2: 5   Chef-3: 5
+  Buffer            peak occupancy 4/5, average wait in buffer 0.71 s
+  Waiter blocking   8 times, 2.32 s in total (buffer full)
+  Chef blocking     3 times, 0.38 s in total (buffer empty)
+
+═══ VERIFICATION ═══
+  ✘ Delivered = expected (15/16)
+  ✘ No lost orders (1 lost)
+  ✔ No duplicate orders (0 duplicates)
+  ✔ No empty slot reads (0 empty reads)
+  ✔ Shift closed cleanly with closing tickets
+
+RESULT: FAILED
+
+Exit code: 1

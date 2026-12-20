@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-run:
+    name: Build and run (${{ matrix.compiler }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_CXX_FLAGS=-Werror
+          cmake --build build --parallel
+
+      - name: Safe mode passes every scenario
+        run: |
+          for scenario in balanced rush quiet; do
+            ./build/restaurant --scenario "$scenario" --orders 6 --seed 42
+          done
+
+      - name: Unsafe mode fails verification
+        run: |
+          status=0
+          ./build/restaurant --scenario rush --orders 8 --seed 42 --mode unsafe || status=$?
+          test "$status" -eq 1
+
+      - name: Invalid arguments exit with code 2
+        run: |
+          status=0
+          ./build/restaurant --orders 99 || status=$?
+          test "$status" -eq 2
+
+  thread-sanitizer:
+    name: ThreadSanitizer
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      # TSan cannot map its shadow memory with the runner's default ASLR entropy
+      - name: Lower ASLR entropy
+        run: sudo sysctl vm.mmap_rnd_bits=28
+
+      - name: Build with ThreadSanitizer
+        run: |
+          cmake -S . -B build-tsan -DCMAKE_CXX_COMPILER=g++ -DENABLE_TSAN=ON
+          cmake --build build-tsan --parallel
+
+      - name: Safe mode has no data race
+        env:
+          TSAN_OPTIONS: halt_on_error=1
+        run: ./build-tsan/restaurant --scenario rush --orders 4 --seed 42
+
+      - name: Unsafe mode is reported as a data race
+        run: |
+          status=0
+          ./build-tsan/restaurant --scenario rush --orders 4 --seed 42 --mode unsafe 2> tsan.log || status=$?
+          grep -q "WARNING: ThreadSanitizer: data race" tsan.log
+          test "$status" -ne 0
